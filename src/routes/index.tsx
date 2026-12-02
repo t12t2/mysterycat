@@ -39,6 +39,8 @@ export const Route = createFileRoute("/")({
         content:
           "A playful Wordle-style word guessing game with hints, a cute cat, and a leaderboard.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,

@@ -10,3 +10,5 @@
 > the editor, so keep the branch in a working state.
 
 <!-- LOVABLE:END -->
+
+- Load Amplitude Web Experiment once through a synchronous external script at the top of the root document head; this follows Amplitude's anti-flicker recommendation while execution stays in the browser.
