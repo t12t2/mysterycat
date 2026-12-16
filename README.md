@@ -72,11 +72,15 @@ Continue developing this project in the
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Prefer working locally? Use Node.js 22+ and [Bun 1.4.5](https://bun.sh/) to preserve the committed dependency lockfile.
 
 ```bash
 git clone <this-repository-url>
 cd <repository-name>
-npm i
-npm run dev
+bun install --frozen-lockfile --ignore-scripts
+bun run dev
 ```
+
+Run `bun run security:audit` to check the locked dependencies against current
+security advisories. Repeat the audit regularly and before deploying. See
+[SECURITY.md](SECURITY.md) for validation commands, scope, and limitations.
