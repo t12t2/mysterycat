@@ -32,6 +32,29 @@ function useChart() {
   return context;
 }
 
+const SAFE_CSS_IDENTIFIER_RE = /^[a-zA-Z0-9_-]+$/;
+
+function isSafeCssColor(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 128) return false;
+  if (/[<>{};"'\\`\r\n]|\/\*|\*\/|\b(?:url|expression|import)\b/i.test(trimmed)) {
+    return false;
+  }
+  if (!/^[a-zA-Z0-9#(),.%/\s+-]+$/.test(trimmed)) {
+    return false;
+  }
+  let depth = 0;
+  for (const ch of trimmed) {
+    if (ch === "(") {
+      depth++;
+    } else if (ch === ")") {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
 const ChartContainer = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
@@ -40,7 +63,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = `chart-${(id || uniqueId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -62,32 +85,43 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
+  if (!SAFE_CSS_IDENTIFIER_RE.test(id)) {
+    return null;
+  }
+
+  const colorConfig = Object.entries(config).filter(
+    ([key, itemConfig]) =>
+      SAFE_CSS_IDENTIFIER_RE.test(key) && (itemConfig.theme || itemConfig.color),
+  );
 
   if (!colorConfig.length) {
     return null;
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
-  })
-  .join("\n")}
-}
-`,
-          )
-          .join("\n"),
-      }}
-    />
-  );
+  const cssRules = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const declarations = colorConfig
+        .map(([key, itemConfig]) => {
+          const color =
+            itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
+          return color && isSafeCssColor(color) ? `  --color-${key}: ${color.trim()};` : null;
+        })
+        .filter((decl): decl is string => decl !== null);
+
+      if (!declarations.length) {
+        return null;
+      }
+
+      return `${prefix} [data-chart=${id}] {\n${declarations.join("\n")}\n}`;
+    })
+    .filter((rule): rule is string => rule !== null)
+    .join("\n");
+
+  if (!cssRules) {
+    return null;
+  }
+
+  return <style dangerouslySetInnerHTML={{ __html: cssRules }} />;
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
